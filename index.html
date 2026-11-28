@@ -220,7 +220,8 @@
 </div>
 
 <footer>
-  AIによる疑似相談です。ホビサヤの見方をもとに自動生成しています。医療・法律・投資の助言は行いません。
+  AIによる疑似相談です。ホビサヤの見方をもとに自動生成しています。医療・法律・投資の助言は行いません。<br>
+  相談内容は、サービスの改善のために記録されます（個人情報は収集しません）。
 </footer>
 
 <script>
@@ -502,12 +503,12 @@ function buildFallbackAnswer(suggested){
 
 function answer(text){
   if (SAFETY_WORDS.some(w => text.includes(w))){
-    return { html: escapeHtml(SAFETY_REPLY), safety: true };
+    return { html: escapeHtml(SAFETY_REPLY), safety: true, logType: "safety", logMatch: "" };
   }
   /* FAQ（本人・番組についての質問）は直接回答を優先 */
   for (const f of FAQ){
     if (f.keywords.some(w => text.includes(w))){
-      return { html: f.html + letterCta() };
+      return { html: f.html + letterCta(), logType: "faq", logMatch: f.keywords[0] };
     }
   }
   let best = null, bestScore = 0, bestLaw = null, bestLawScore = 0;
@@ -517,11 +518,23 @@ function answer(text){
     if (!law.src && s > bestLawScore){ bestLawScore = s; bestLaw = law; }
   }
   if (best && bestScore >= 2){
-    return { html: buildLawAnswer(best) };
+    return { html: buildLawAnswer(best), logType: best.src === "concept" ? "concept" : "law", logMatch: best.name };
   }
   /* フォールバック：最も近そうなLAW（スコア最大、同点は先頭）を提案 */
   const suggested = bestLaw || LAWS[0];
-  return { html: buildFallbackAnswer(suggested) };
+  return { html: buildFallbackAnswer(suggested), logType: "fallback", logMatch: suggested.name };
+}
+
+/* 質問ログ：改善のために「質問文・日時・マッチ結果」だけを記録する（個人情報は送らない）。
+   安全分岐（希死念慮など）のときは質問文を記録しない。 */
+const LOG_URL = "https://script.google.com/macros/s/AKfycbwhh_hRnMqqrlwfmnt2TexJXguPWsLHpDFvQwzi5RH3xtv7-PylF8vUPa3PxFPpQXwLpg/exec";
+function logQuestion(q, result){
+  if (!LOG_URL) return;
+  try{
+    const ts = new Date().toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" });
+    fetch(LOG_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({ ts: ts, q: result.safety ? "" : q, type: result.logType || "", matched: result.logMatch || "" }) }).catch(() => {});
+  }catch(err){}
 }
 
 /* 導線2（セッションの区切り・1回だけ）：3往復を超えたところで静かに出す */
@@ -552,6 +565,7 @@ function send(text){
   input.style.height = "auto";
   showTyping();
   const result = answer(t);
+  logQuestion(t, result);
   const delay = result.safety ? 700 : 900 + Math.random() * 500;
   setTimeout(() => {
     hideTyping();
