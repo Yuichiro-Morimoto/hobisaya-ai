@@ -133,10 +133,8 @@
     flex:0 0 auto;
     width:100%;max-width:760px;margin:0 auto;
     padding:6px 14px 8px;
-    display:flex;gap:8px;overflow-x:auto;
-    scrollbar-width:none;
+    display:flex;gap:8px;flex-wrap:wrap;
   }
-  #chips::-webkit-scrollbar{display:none}
   .chip{
     flex:0 0 auto;
     border:1.5px solid var(--accent);
@@ -204,8 +202,8 @@
 
 <header>
   <img class="avatar" src="cat.png" alt="AIもりーの白猫">
-  <h1>AIもりー<span class="beta">PROTOTYPE</span></h1>
-  <p>もりーの「物事の見方」で答える、疑似相談チャット</p>
+  <h1>AIもりー</h1>
+  <p>もりーの「物事の見方」で答える、疑似相談チャット（無料・登録不要）</p>
 </header>
 
 <main id="chat" aria-live="polite"></main>
