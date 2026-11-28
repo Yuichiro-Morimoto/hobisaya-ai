@@ -578,8 +578,15 @@ input.addEventListener("input", () => {
   input.style.height = Math.min(input.scrollHeight, 110) + "px";
 });
 
-/* クイックチップ */
-for (const c of CHIPS){
+/* クイックチップ（並びは開くたびにランダム） */
+const shuffledChips = CHIPS.slice();
+for (let i = shuffledChips.length - 1; i > 0; i--){
+  const j = Math.floor(Math.random() * (i + 1));
+  const tmp = shuffledChips[i];
+  shuffledChips[i] = shuffledChips[j];
+  shuffledChips[j] = tmp;
+}
+for (const c of shuffledChips){
   const btn = document.createElement("button");
   btn.className = "chip";
   btn.type = "button";
