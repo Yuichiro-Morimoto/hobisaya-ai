@@ -28,25 +28,26 @@
   header{
     background:#fff;
     border-bottom:1px solid var(--line);
-    padding:14px 16px 12px;
-    text-align:center;
+    padding:8px 14px;
     flex:0 0 auto;
     position:relative;
     z-index:5;
+    display:flex;align-items:center;justify-content:center;gap:10px;
   }
   header .avatar{
-    width:64px;height:64px;border-radius:50%;
+    width:38px;height:38px;border-radius:50%;
     object-fit:cover;object-position:top center;
     border:2px solid var(--accent);
     background:#fff;
-    display:block;margin:0 auto 6px;
+    display:block;margin:0;flex:0 0 auto;
   }
-  header h1{font-size:19px;font-weight:700;letter-spacing:.04em}
+  header .head-text{text-align:left;min-width:0}
+  header h1{font-size:16px;font-weight:700;letter-spacing:.04em;line-height:1.25}
   header h1 .beta{
     font-size:10px;font-weight:600;color:#fff;background:var(--accent);
     border-radius:8px;padding:2px 7px;margin-left:6px;vertical-align:2px;letter-spacing:.08em;
   }
-  header p{font-size:11.5px;color:var(--muted);margin-top:3px}
+  header p{font-size:10.5px;color:var(--muted);margin-top:1px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   /* ===== Chat ===== */
   #chat{
     flex:1 1 auto;
@@ -189,14 +190,20 @@
   footer{
     flex:0 0 auto;
     text-align:center;
-    font-size:10.5px;color:var(--muted);
-    padding:0 16px 8px;
+    font-size:9.5px;color:var(--muted);
+    padding:3px 12px 5px;
     background:#fff;
-    line-height:1.6;
+    line-height:1.45;
   }
+  .bubble.typing-active::after{
+    content:"▍";color:var(--accent);margin-left:1px;
+    animation:cursorblink .7s steps(1) infinite;
+  }
+  @keyframes cursorblink{0%,55%{opacity:1}56%,100%{opacity:0}}
   @media (max-width:480px){
     .bubble{max-width:86%;font-size:14px}
-    header .avatar{width:54px;height:54px}
+    header .avatar{width:34px;height:34px}
+    header p{white-space:normal}
   }
 </style>
 </head>
@@ -204,8 +211,10 @@
 
 <header>
   <img class="avatar" src="cat.png" alt="AIもりーの白猫">
-  <h1>AIもりー</h1>
-  <p>もりーの「物事の見方」で答える、疑似相談チャット（無料・登録不要）</p>
+  <div class="head-text">
+    <h1>AIもりー</h1>
+    <p>もりーの「物事の見方」で答える、疑似相談チャット（無料・登録不要）</p>
+  </div>
 </header>
 
 <main id="chat" aria-live="polite"></main>
@@ -220,8 +229,7 @@
 </div>
 
 <footer>
-  AIによる疑似相談です。ホビサヤの見方をもとに自動生成しています。医療・法律・投資の助言は行いません。<br>
-  相談内容は、サービスの改善のために記録されます（個人情報は収集しません）。
+  AIによる疑似相談です。医療・法律・投資の助言は行いません。相談内容は改善のために記録されます（個人情報は収集しません）。
 </footer>
 
 <script>
@@ -413,7 +421,7 @@ function addUserMsg(text){
   scrollBottom();
 }
 
-function addCatMsg(html){
+function addCatMsg(html, onDone){
   const row = document.createElement("div");
   row.className = "row cat";
   const img = document.createElement("img");
@@ -427,6 +435,38 @@ function addCatMsg(html){
   row.appendChild(b);
   chat.appendChild(row);
   scrollBottom();
+  /* 本物のAIチャット風に、テキストを少しずつ流す（リンク等のHTML構造は保ったまま） */
+  const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduceMotion){ if (onDone) onDone(); return b; }
+  const textNodes = [];
+  const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())){ textNodes.push({ node: node, text: node.nodeValue }); }
+  const total = textNodes.reduce((sum, t) => sum + t.text.length, 0);
+  if (!total){ if (onDone) onDone(); return b; }
+  textNodes.forEach(t => { t.node.nodeValue = ""; });
+  b.classList.add("typing-active");
+  let nodeIdx = 0, charIdx = 0;
+  const charsPerTick = total > 500 ? 6 : 4;
+  (function typeStep(){
+    let budget = charsPerTick;
+    while (budget > 0 && nodeIdx < textNodes.length){
+      const cur = textNodes[nodeIdx];
+      const remain = cur.text.length - charIdx;
+      const take = Math.min(budget, remain);
+      charIdx += take; budget -= take;
+      cur.node.nodeValue = cur.text.slice(0, charIdx);
+      if (charIdx >= cur.text.length){ nodeIdx++; charIdx = 0; }
+    }
+    scrollBottom();
+    if (nodeIdx < textNodes.length){
+      setTimeout(typeStep, 16);
+    } else {
+      b.classList.remove("typing-active");
+      scrollBottom();
+      if (onDone) onDone();
+    }
+  })();
   return b;
 }
 
@@ -485,7 +525,6 @@ function bookLine(){
 
 function buildLawAnswer(law){
   return escapeHtml(law.accept) + "\n\n" +
-    "ホビサヤの見方に、こんなものがあります。\n" +
     "『<span class='law-name'>" + escapeHtml(law.name) + "</span>』\n" +
     escapeHtml(law.def) + "\n\n" +
     escapeHtml(law.reframe) +
@@ -569,14 +608,15 @@ function send(text){
   const delay = result.safety ? 700 : 900 + Math.random() * 500;
   setTimeout(() => {
     hideTyping();
-    addCatMsg(result.html);
-    if (!result.safety){
-      answerCount++;
-      if (answerCount === 3) setTimeout(maybeShowLinksCard, 700);
-    }
-    busy = false;
-    sendBtn.disabled = false;
-    input.focus();
+    addCatMsg(result.html, () => {
+      if (!result.safety){
+        answerCount++;
+        if (answerCount === 3) setTimeout(maybeShowLinksCard, 700);
+      }
+      busy = false;
+      sendBtn.disabled = false;
+      input.focus();
+    });
   }, delay);
 }
 
