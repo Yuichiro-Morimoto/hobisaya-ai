@@ -127,12 +127,10 @@
     flex:0 0 auto;
     width:100%;max-width:760px;margin:0 auto;
     padding:6px 14px 8px;
-    display:flex;gap:8px;overflow-x:auto;
-    scrollbar-width:none;
+    display:flex;flex-wrap:wrap;justify-content:center;gap:8px;
   }
-  #chips::-webkit-scrollbar{display:none}
   .chip{
-    flex:0 0 auto;
+    flex:0 1 auto;
     border:1.5px solid var(--accent);
     color:var(--accent-dark);
     background:#fff;
@@ -178,6 +176,7 @@
     display:flex;align-items:center;justify-content:center;
     transition:background .15s;
   }
+  #send svg{display:block;margin-left:2px}
   #send:hover{background:var(--accent-dark)}
   #send:disabled{background:#c3d5de;cursor:default}
   footer{
